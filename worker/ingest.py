@@ -66,8 +66,24 @@ def process_s3_key(key):
             conn.execute("UPDATE documents SET status='ready' WHERE id=%s",(doc['id'],))
             audit(conn,doc['owner_sub'],doc['tenant_id'],'ingest_ready',{'document_id':str(doc['id']),'chunks':len(parts)})
         log.info('Ingested document %s chunks=%d',doc['id'],len(parts))
+        
+        
     except Exception:
-        log.exception('Ingestion failed for key %s',key)
+        log.exception('Ingestion failed for key %s', key)
         with connection() as conn:
-            conn.execute("UPDATE documents SET status='failed' WHERE id=%s",(doc['id'],))
+            conn.execute(
+                "UPDATE documents SET status='failed' WHERE id=%s",
+                (doc['id'],)
+            )
         raise
+
+
+# if __name__ == "__main__":
+#     import sys
+
+#     if len(sys.argv) != 2:
+#         print("Usage: python -m worker.ingest <s3_key>")
+#         sys.exit(1)
+
+#     process_s3_key(sys.argv[1])
+ 
