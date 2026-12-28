@@ -7,7 +7,6 @@ on:
       - main
     paths-ignore:
       - README.md
-
   workflow_dispatch:
 
 permissions:
@@ -19,131 +18,81 @@ concurrency:
 
 jobs:
 
-  # ==========================================
   # 1. CONTINUOUS INTEGRATION
-  # ==========================================
 
   integration:
     name: Continuous Integration
-
-    runs-on: [self-hosted, linux, x64, atlas-ec2]
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Check Python Syntax
-        run: |
-          python -m compileall -q app worker scripts
+        run: python -m compileall -q app worker scripts
 
-  # ==========================================
-  # 2. CONTINUOUS DELIVERY - AMAZON ECR
-  # ==========================================
+  # 2. CONTINUOUS DELIVERY - GHCR
 
-  build-and-push-ecr-image:
+  build-and-push:
     name: Continuous Delivery
     needs: integration
-    
-    runs-on: [self-hosted, linux, x64, atlas-ec2]
-    environment: production
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Validate AWS Secrets
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          ECR_REGION: ${{ secrets.ECR_REGION }}
-          ECR_REPOSITORY_NAME: ${{ secrets.ECR_REPOSITORY_NAME }}
-        run: |
-          set -euo pipefail
-
-          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY ECR_REGION ECR_REPOSITORY_NAME; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::Missing secret: $name"
-              exit 1
-            fi
-          done
-
-          echo "AWS secrets validated successfully"
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.ECR_REGION }}
-
-      - name: Verify AWS and ECR Access
-        run: |
-          set -euo pipefail
-          aws sts get-caller-identity
-          aws ecr get-login-password --region us-east-2 > /dev/null
-          echo "ECR access successful"
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Docker Image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_NAME }}
-          IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail
 
-          IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
 
-          echo "Building Docker image..."
           docker build -t "$IMAGE" .
-
-          echo "Pushing Docker image..."
           docker push "$IMAGE"
 
           echo "Docker image pushed successfully"
 
-  # ==========================================
   # 3. CONTINUOUS DEPLOYMENT - EC2
-  # ==========================================
 
   continuous-deployment:
     name: Continuous Deployment
-    needs: build-and-push-ecr-image
+    needs: build-and-push
     runs-on: [self-hosted, linux, x64, atlas-ec2]
     environment: production
 
-    steps:
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.ECR_REGION }}
+    permissions:
+      contents: read
+      packages: read
 
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+    steps:
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull Docker Image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_NAME }}
-          IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail
 
-          IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
 
           docker pull "$IMAGE"
-
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
       - name: Deploy Application
@@ -154,11 +103,11 @@ jobs:
           AWS_REGION: ${{ secrets.AWS_REGION }}
           AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
 
-          # Amazon S3
+          # S3
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_REGION: ${{ secrets.S3_REGION }}
 
-          # Amazon Bedrock
+          # Bedrock
           BEDROCK_EMBED_MODEL: ${{ secrets.BEDROCK_EMBED_MODEL }}
           BEDROCK_CHAT_MODEL: ${{ secrets.BEDROCK_CHAT_MODEL }}
           BEDROCK_GEN_MODEL: ${{ secrets.BEDROCK_CHAT_MODEL }}
@@ -177,7 +126,7 @@ jobs:
           # PostgreSQL
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-          # RIUS Observability
+          # RIUS
           RIUS_API_KEY: ${{ secrets.RIUS_API_KEY }}
           RIUS_SERVICE_NAME: ${{ secrets.RIUS_SERVICE_NAME }}
           RIUS_DISABLED: ${{ secrets.RIUS_DISABLED }}
@@ -220,12 +169,7 @@ jobs:
             fi
           done
 
-          echo "All application secrets validated"
-
-          echo "Removing old container..."
           docker rm -f atlas-enterprise-ai || true
-
-          echo "Starting new container..."
 
           docker run -d \
             --name atlas-enterprise-ai \
@@ -254,7 +198,7 @@ jobs:
             -e RIUS_CAPTURE_CONTENT \
             -e HITL_ENABLED \
             -e MEMORY_TURNS \
-            -p 8000:8000 \
+            -p 127.0.0.1:8000:8000 \
             "$IMAGE"
 
       - name: Verify Deployment
@@ -264,7 +208,6 @@ jobs:
           for attempt in {1..12}; do
             if curl --fail --silent --max-time 5 \
               http://127.0.0.1:8000/ > /dev/null; then
-
               echo "Atlas Enterprise AI deployed successfully"
               exit 0
             fi
