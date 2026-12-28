@@ -1,0 +1,12 @@
+{
+    "total_questions": 8,
+    "average_latency": 6.506,
+    "median_latency": 5.152,
+    "p95_latency": 17.112,
+    "minimum_latency": 3.799,
+    "maximum_latency": 17.112,
+    "answered": 7,
+    "no_evidence": 0,
+    "grounding_failed": 1,
+    "answer_rate": 87.5
+}

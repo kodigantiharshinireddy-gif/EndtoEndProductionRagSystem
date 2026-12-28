@@ -5,3 +5,16 @@ __pycache__/
 venv/
 .vscode/
 *.log
+.env.*
+!.env.example
+*.pem
+*.key
+evaluation/results*.json
+evaluation/ragas_scores*.csv
+
+.env.*
+!.env.example
+*.pem
+*.key
+evaluation/results*.json
+evaluation/ragas_scores*.csv

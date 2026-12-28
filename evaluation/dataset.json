@@ -1,0 +1,34 @@
+[
+    {
+        "question": "What are ACID properties?",
+        "reference": "ACID stands for Atomicity, Consistency, Isolation and Durability. These properties ensure reliable database transactions."
+    },
+    {
+        "question": "What is database normalization?",
+        "reference": "Database normalization organizes data to reduce redundancy and prevent insertion, deletion and update anomalies."
+    },
+    {
+        "question": "What is the difference between SQL and NoSQL databases?",
+        "reference": "SQL databases generally use relational tables, whereas NoSQL databases support non-relational data models such as document, key-value, wide-column and graph models."
+    },
+    {
+        "question": "What is a primary key?",
+        "reference": "A primary key uniquely identifies each record in a database table and cannot contain null values."
+    },
+    {
+        "question": "What is a foreign key?",
+        "reference": "A foreign key references a key in another or the same table and helps maintain referential integrity."
+    },
+    {
+        "question": "What is retrieval augmented generation?",
+        "reference": "Retrieval augmented generation retrieves relevant external information and provides it as context to a language model to generate informed answers."
+    },
+    {
+        "question": "What are embeddings?",
+        "reference": "Embeddings are numerical vector representations that capture useful semantic relationships between data items."
+    },
+    {
+        "question": "What is the purpose of reranking in RAG?",
+        "reference": "Reranking reorders retrieved candidates based on their relevance to the query before selecting context for answer generation."
+    }
+]
